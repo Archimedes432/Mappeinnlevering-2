@@ -1,0 +1,106 @@
+﻿@page "/my-listings"
+@rendermode InteractiveServer
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject ListingService ListingService
+@inject AuthService AuthService
+
+<h3>Mine annonser</h3>
+
+@if (_isLoading)
+{
+    <p>Laster annonser ...</p>
+}
+else if (!string.IsNullOrEmpty(_errorMessage))
+{
+    <div class="alert alert-danger">
+        @_errorMessage
+    </div>
+}
+else if (_listings.Count == 0)
+{
+    <p>Du har ingen annonser.</p>
+}
+else
+{
+    @foreach (var listing in _listings)
+    {
+        <div class="card mb-3 p-3">
+
+            <h5>@listing.Title</h5>
+
+            <p>@listing.Description</p>
+
+            <p>
+                <strong>Pris:</strong>
+                @listing.Price kr
+            </p>
+
+            <p>
+                <strong>Tilstand:</strong>
+                @listing.Condition
+            </p>
+
+            <a class="btn btn-primary me-2"
+               href="/listing/@listing.Id">
+                Detaljer
+            </a>
+
+            <a class="btn btn-warning me-2"
+               href="/edit-listing/@listing.Id">
+                Rediger
+            </a>
+
+            <button class="btn btn-danger"
+                    @onclick="() => Delete(listing.Id)">
+                Slett
+            </button>
+
+        </div>
+    }
+}
+
+@code {
+
+    private List<ListingDto> _listings = [];
+    private bool _isLoading = true;
+    private string? _errorMessage;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            await AuthService.LoadTokenAsync();
+
+            _listings = await ListingService.GetByUserIdAsync();
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            _errorMessage = ex.Message;
+        }
+
+        _isLoading = false;
+
+        StateHasChanged();
+    }
+
+    private async Task Delete(int id)
+    {
+        try
+        {
+            await ListingService.DeleteAsync(id);
+            _listings.RemoveAll(x => x.Id == id);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+    }
+}

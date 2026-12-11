@@ -1,0 +1,45 @@
+﻿@page "/profile"
+@rendermode InteractiveServer
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject AuthService AuthService
+
+<h3>Min profil</h3>
+
+@if (_user == null)
+{
+    <p>Laster...</p>
+}
+else
+{
+    <p><strong>Navn:</strong> @_user.FullName</p>
+    <p><strong>E-post:</strong> @_user.Email</p>
+
+    <p><strong>Roller:</strong></p>
+
+    <ul>
+        @foreach (var role in _user.Roles)
+        {
+            <li>@role</li>
+        }
+    </ul>
+}
+
+@code
+{
+    private UserDto? _user;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        await AuthService.LoadTokenAsync();
+
+        _user = await AuthService.GetCurrentUserAsync();
+
+        StateHasChanged();
+    }
+}

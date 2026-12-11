@@ -1,0 +1,79 @@
+﻿@page "/categories"
+@rendermode InteractiveServer
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject CategoryService CategoryService
+
+<h3>Categories</h3>
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+    <div class="alert alert-info">@_message</div>
+}
+
+<EditForm Model="_category" OnValidSubmit="Save" FormName="CreateCategory">
+    <div class="mb-3">
+        <label>Name</label>
+        <InputText class="form-control" @bind-Value="_category.Name" />
+    </div>
+    
+    <button class="btn btn-primary" type="submit">Opprett kategori</button>
+</EditForm>
+
+<hr />
+
+@foreach (var category in _categories)
+{
+    <div class="card p-2 mb-2">
+        <div class="d-flex justify-content-between align-items-center">
+
+            <span>@category.Name</span>
+
+            <button class="btn btn-danger btn-sm"
+                    @onclick="() => Delete(category.Id)">
+                Slett
+            </button>
+
+        </div>
+    </div>
+}
+
+@code {
+    private CreateCategoryDto _category = new();
+    private List<CategoryDto> _categories = [];
+    private string? _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _categories = await CategoryService.GetAllAsync();
+    }
+
+    private async Task Save()
+    {
+        try
+        {
+            await CategoryService.CreateAsync(_category);
+            _categories = await CategoryService.GetAllAsync();
+            _category = new();
+            _message = "Kategori opprettet.";
+        }
+        catch
+        {
+            _message = "Du har ikke tilgang til å opprette kategorier.";
+        }
+    }
+
+    private async Task Delete(int id)
+    {
+        try
+        {
+            await CategoryService.DeleteAsync(id);
+            _categories = await CategoryService.GetAllAsync();
+        }
+        catch
+        {
+            _message = "Du har ikke tilgang til å slette kategorier.";
+        }
+    }
+}

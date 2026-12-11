@@ -1,0 +1,138 @@
+﻿@page "/create-listing"
+@rendermode InteractiveServer
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject ListingService ListingService
+@inject NavigationManager Navigation
+@inject CategoryService CategoryService
+@inject AuthService AuthService
+@inject AnalyticsService AnalyticsService
+
+<h3>Opprett annonse</h3>
+
+<EditForm Model="_listing" OnValidSubmit="Save" FormName="CreateListing">
+
+    <div class="mb-3">
+        <label>Tittel</label>
+        <InputText class="form-control"
+                   @bind-Value="_listing.Title" />
+    </div>
+    
+    <div class="mb-3">
+        <label>Kategori</label>
+        <InputSelect class="form-control" 
+                     @bind-Value="_listing.CategoryId"
+                     @bind-Value:after="GetPriceSuggestion">
+            <option value="0">Velg kategori</option>
+            
+            @foreach (var category in _categories)
+            {
+                <option value="@category.Id">@category.Name</option>
+            }
+            
+        </InputSelect>
+    </div>
+
+    <div class="mb-3">
+        <label>Beskrivelse</label>
+        <InputText class="form-control"
+                   @bind-Value="_listing.Description" />
+    </div>
+
+    <div class="mb-3">
+        <label>Tilstand</label>
+
+        <InputSelect class="form-control"
+                     @bind-Value="_listing.Condition"
+                     @bind-Value:after="GetPriceSuggestion">
+
+            <option value="New">New</option>
+            <option value="LikeNew">LikeNew</option>
+            <option value="Good">Good</option>
+            <option value="Used">Used</option>
+            <option value="Defect">Defect</option>
+
+        </InputSelect>
+    </div>
+    
+    <div class="mb-3">
+        <label>Pris</label>
+        <InputNumber TValue="int"
+                     class="form-control"
+                     @bind-Value="_listing.Price" />
+    </div>
+    
+    @if (_priceSuggestion != null)
+    {
+        <div class="alert alert-info mt-2">
+            @if (_priceSuggestion.HasEnoughData)
+            {
+                <strong>
+                    Anbefalt pris:
+                    @_priceSuggestion.SuggestedPrice kr
+                </strong>
+                
+                <br />
+                <p>Basert på @_priceSuggestion.NumberOfSales tidligere salg.</p>
+            }
+            else
+            {
+                @_priceSuggestion.Message
+            }
+        </div>
+    }
+
+    <div class="mb-3">
+        <label>Bilde URL</label>
+
+        <InputText class="form-control"
+                   @bind-Value="_listing.ImageUrl" />
+    </div>
+
+    <button class="btn btn-primary"
+            type="submit">
+        Lagre
+    </button>
+
+</EditForm>
+
+@code {
+    private CreateListingDto _listing = new();
+    private List<CategoryDto> _categories = [];
+    private PriceSuggestionDto? _priceSuggestion;
+
+    private async Task Save()
+    {
+        if (_listing.CategoryId == 0)
+        {
+            Console.WriteLine("CategoryId er 0");
+            return;
+        }
+
+        await ListingService.CreateAsync(_listing);
+        Navigation.NavigateTo("/listings");
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _categories = await CategoryService.GetAllAsync();
+    }
+
+    private async Task GetPriceSuggestion()
+    {
+        if (_listing.CategoryId <= 0)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_listing.Condition))
+            return;
+
+        _priceSuggestion =
+            await AnalyticsService.GetPriceSuggestionAsync(
+                _listing.CategoryId,
+                _listing.Condition);
+
+        await InvokeAsync(StateHasChanged);
+    }
+}

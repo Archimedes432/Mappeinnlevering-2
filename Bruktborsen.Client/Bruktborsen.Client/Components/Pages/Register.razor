@@ -1,0 +1,56 @@
+﻿@page "/register"
+@rendermode InteractiveServer
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject AuthService AuthService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Registrer bruker</PageTitle>
+
+<h3>Registrer bruker</h3>
+
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+    <div class="alert alert-info">@_message</div>
+}
+
+<EditForm Model="_registrationDto" FormName="RegisterForm "OnValidSubmit="@RegisterUser">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    
+    <div class="mb-3">
+        <label class="form-label">E-post</label>
+        <InputText class="form-control" @bind-Value="_registrationDto.Email" />
+    </div>
+    
+    <div class="mb-3">
+        <label class="form-label">Passord</label>
+        <InputText type="password" class="form-control" @bind-Value="_registrationDto.Password" />
+        <small class="text-muted">Passord må være minst 8 tegn og innholde minst ett spesialtegn</small>
+    </div>
+    
+    <button type="submit" class="btn btn-primary">Registrer</button>
+</EditForm>
+
+@code {
+    private readonly RegistrationDto _registrationDto = new();
+    private string? _message;
+    
+    private async Task RegisterUser()
+    {
+        var result = await AuthService.RegisterAsync(_registrationDto);
+
+        if (result == "Ok")
+        {
+            _message = "Bruker registrert.";
+
+            await Task.Delay(1000);
+            
+            NavigationManager.NavigateTo("/");
+            return;
+        }
+        _message = result;
+    }
+}

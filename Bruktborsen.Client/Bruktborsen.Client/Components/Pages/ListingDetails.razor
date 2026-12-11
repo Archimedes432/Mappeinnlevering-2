@@ -1,0 +1,147 @@
+﻿@page "/listing/{Id:int}"
+@rendermode InteractiveServer
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject ListingService ListingService
+@inject FavoriteService FavoriteService
+@inject OfferService OfferService
+@inject AnalyticsService AnalyticsService
+
+<h3>ListingDetails</h3>
+
+@if (_listing is null)
+{
+    <p>Laster ...</p>
+}
+else
+{
+    <div class="card p-3">
+        <h4>@_listing.Title</h4>
+        <p>@_listing.Description</p>
+        <p>
+            <strong>Pris:</strong>
+            @_listing.Price kr
+        </p>
+        <p>
+            <strong>Tilstand:</strong>
+            @_listing.Condition
+        </p>
+        <p>
+            <strong>Status:</strong>
+            @_listing.Status
+        </p>
+        
+        @if (_history != null && _history.Changes.Any())
+        {
+            <div class="card mt-3">
+                <div class="card-header">
+                    <strong>Prishistorikk</strong>
+                </div>
+                
+                <div class="card-header">
+                    <table class="table">
+                        <thead>
+                        <tr>
+                            <th>Gammel pris</th>
+                            <th>Ny pris</th>
+                            <th>Dato</th>
+                        </tr>
+                        </thead>
+                        
+                        <tbody>
+                        @foreach (var change in _history.Changes)
+                        {
+                            <tr>
+                                <td>@change.OldPrice kr</td>
+                                <td>@change.NewPrice kr</td>
+                                <td>@change.ChangedDate</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+        
+        @if (!string.IsNullOrEmpty(_favoriteMessage))
+        {
+            <div class="alert alert-info">@_favoriteMessage</div>
+        }
+        
+        <hr />
+        
+        <EditForm Model="_offer" OnValidSubmit="CreateOffer" FormName="CreateOffer">
+            <div class="mb-3">
+                <label>Budbeløp</label>
+                <InputNumber TCalue="int" class="form-control" @bind-Value="_offer.Amount" />
+            </div>
+            
+            <button class="btn btn-success mb-3" type="submit">Send bud</button>
+        </EditForm>
+        
+        @if (!string.IsNullOrEmpty(_offerMessage))
+        {
+            <div class="alert alert-info mt-2">@_offerMessage</div>
+        }
+        
+        <button class="btn btn-outline-warning" @onclick="AddToFavorites">Legg til favoritter</button>
+        
+        <a class="btn btn-secondary mt-3" href="/listings">Tilbake til annonser</a>
+    </div>
+}
+
+@code {
+    private string? _favoriteMessage;
+    private CreateOfferDto _offer = new();
+    private string? _offerMessage;
+    private PriceHistoryDto? _history;
+    
+    [Parameter]
+    public int Id { get; set; }
+    
+    private ListingDto? _listing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _listing = await ListingService.GetByIdAsync(Id);
+        _history = await AnalyticsService.GetPriceHistoryAsync(Id);
+    }
+
+    private async Task AddToFavorites()
+    {
+        if (_listing is null)
+        {
+            return;
+        }
+
+        var success = await FavoriteService.AddFavoriteAsync(_listing.Id);
+
+        if (success)
+        {
+            _favoriteMessage = "Annonsen ble lagt til i favoritter.";
+        }
+        else
+        {
+            _favoriteMessage = "Kunne ikke legge til favoritt.";
+        }
+    }
+
+    private async Task CreateOffer()
+    {
+        if (_listing is null)
+            return;
+
+        try
+        {
+            await OfferService.CreateAsync(_listing.Id, _offer);
+            _offerMessage = "Bud sendt";
+            _offer = new();
+        }
+        catch (Exception ex)
+        {
+            _offerMessage = ex.Message;
+        }
+    }
+}

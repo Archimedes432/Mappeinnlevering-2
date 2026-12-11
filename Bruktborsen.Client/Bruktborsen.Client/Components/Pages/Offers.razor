@@ -1,0 +1,117 @@
+﻿@page "/offers"
+@rendermode InteractiveServer
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject OfferService OfferService
+
+<h3>Bud</h3>
+
+@if (!string.IsNullOrEmpty(_message))
+{
+    <div class="alert alert-info">@_message</div>
+}
+
+@if (_offers.Count == 0)
+{
+    <p>Ingen bud funnet.</p>
+}
+else
+{
+    @foreach (var offer in _offers)
+    {
+        <div class="card mb-3 p-3">
+            <h5>Bud @offer.Id</h5>
+            <p>
+                <strong>Annonse:</strong>
+                @offer.ListingId
+            </p>
+            <p>
+                <strong>Beløp:</strong>
+                @offer.Amount kr
+            </p>
+            <p>
+                <strong>Status:</strong>
+                @offer.Status
+            </p>
+            <p>
+                <strong>Opprettet:</strong>
+                @offer.CreatedDate
+            </p>
+            
+            @if (offer.Status == "Pending")
+            {
+                <div class="d-flex gap-2">
+                    <button class="btn btn-warning" @onclick="() => Withdraw(offer.Id)">Trekk bud</button>
+                    <button class="btn btn-success" @onclick="() => Accept(offer.Id)">Godta bud</button>
+                    <button class="btn btn-danger" @onclick="() => Reject(offer.Id)">Avslå bud</button>
+                </div>
+            }
+            
+        </div>
+    }
+}
+
+@code {
+    private List<OfferDto> _offers = [];
+    private string? _message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadOffers();
+    }
+
+    private async Task LoadOffers()
+    {
+        _offers = await OfferService.GetAllAsync();
+    }
+
+    private async Task Withdraw(int id)
+    {
+        try
+        {
+            await OfferService.WithdrawAsync(id);
+
+            _message = "Bud trukket.";
+
+            await LoadOffers();
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+        }
+    }
+
+    private async Task Accept(int id)
+    {
+        try
+        {
+            await OfferService.AcceptAsync(id);
+
+            _message = "Bud godkjent.";
+
+            await LoadOffers();
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+        }
+    }
+    
+    private async Task Reject(int id)
+    {
+        try
+        {
+            await OfferService.RejectAsync(id);
+
+            _message = "Bud avvist.";
+
+            await LoadOffers();
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+        }
+    }
+}

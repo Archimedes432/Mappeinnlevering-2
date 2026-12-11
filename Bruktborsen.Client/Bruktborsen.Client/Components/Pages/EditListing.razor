@@ -1,0 +1,134 @@
+﻿@page "/edit-listing/{Id:int}"
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject ListingService ListingService
+@inject NavigationManager Navigation
+
+<h3>Rediger annonse</h3>
+
+@if (_isLoading)
+{
+    <p>Laster annonse...</p>
+}
+else
+{
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert alert-danger">@_errorMessage</div>
+    }
+    
+    @if (!string.IsNullOrEmpty(_successMessage))
+    {
+        <div class="alert alert-danger">@_successMessage</div>  
+    }
+    
+    <EditForm Model="_listing" OnValidSubmit="Save" FormName="EditListing">
+        <div class="mb-3">
+            <label>Tittel</label>
+            <InputText class="form-control"
+                       @bind-Value="_listing.Title"/>
+        </div>
+
+        <div class="mb-3">
+            <label>Beskrivelse</label>
+            <InputText class="form-control"
+                       @bind-Value="_listing.Description"/>
+        </div>
+
+        <div class="mb-3">
+            <label>Pris</label>
+            <InputNumber TValue="int"
+                         class="form-control"
+                         @bind-Value="_listing.Price"/>
+        </div>
+
+        <div class="mb-3">
+            <label>Tilstand</label>
+
+            <InputSelect class="form-control"
+                         @bind-Value="_listing.Condition">
+
+                <option value="New">New</option>
+                <option value="LikeNew">LikeNew</option>
+                <option value="Good">Good</option>
+                <option value="Used">Used</option>
+                <option value="Defect">Defect</option>
+
+            </InputSelect>
+        </div>
+
+        <div class="mb-3">
+            <label>Bilde URL</label>
+
+            <InputText class="form-control"
+                       @bind-Value="_listing.ImageUrl"/>
+        </div>
+
+        <button class="btn btn-primary"
+                type="submit">
+            Lagre endringer
+        </button>
+
+        <a class="btn btn-secondary ms-2"
+           href="/listings">
+            Avbryt
+        </a>
+
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private UpdateListingDto _listing = new();
+    private bool _isLoading = true;
+
+    private string? _errorMessage;
+    private string? _successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var existing = await ListingService.GetByIdAsync(Id);
+
+        if (existing is not null)
+        {
+            _listing = new UpdateListingDto
+            {
+                Title = existing.Title,
+                Description = existing.Description,
+                Price = existing.Price,
+                Condition = existing.Condition,
+                ImageUrl = existing.ImageUrl
+            };
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task Save()
+    {
+        try
+        {
+            var success = await ListingService.UpdateAsync(Id, _listing);
+
+            if (!success)
+            {
+                _errorMessage = "Oppdatering av annonsen feilet.";
+                return;
+            }
+            
+            _successMessage = "Annonsen ble oppdatert.";
+            _errorMessage = null;
+            
+            Navigation.NavigateTo($"/listing/{Id}");
+        }
+        catch (Exception e)
+        {
+            _successMessage = null;
+            _errorMessage = e.Message;
+        }
+    }
+}

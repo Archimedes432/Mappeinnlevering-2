@@ -1,0 +1,180 @@
+﻿@page "/analytics"
+@rendermode InteractiveServer
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject AnalyticsService AnalyticsService
+@inject CategoryService CategoryService
+
+<h3>Markedsstatistikk</h3>
+
+@if (_loading)
+{
+    <p>Laster statistikk ...</p>
+}
+else if (_stats.Count == 0)
+{
+    <p>Ingen statisikk tilgjengelig.</p>
+}
+else
+{
+    @foreach (var stat in _stats)
+    {
+        <div class="card mb-3">
+            <div class="card-header">
+                <strong>@stat.CategoryName</strong>
+            </div>
+            
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <p>
+                            <strong>Aktive annonser:</strong>
+                            @stat.ActiveCount
+                        </p>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <p>
+                            <strong>Solgte annonser:</strong>
+                            @stat.SoldCount
+                        </p>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <p>
+                            <strong>Fjernede annonser:</strong>
+                            @stat.RemoveCount
+                        </p>
+                    </div>
+                </div>
+                
+                <hr />
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <p>
+                            <strong>Gjennomsnittlig salgspris:</strong>
+                            @(stat.AverageSoldPrice?.ToString("N0") ?? "-") kr
+                        </p>
+
+                        <p>
+                            <strong>Medianpris:</strong>
+                            @(stat.MedianSoldPrice?.ToString("N0") ?? "-") kr
+                        </p>
+
+                        <p>
+                            <strong>Standardavvik:</strong>
+                            @(stat.StandardDeviationSoldPrice?.ToString("N0") ?? "-")
+                        </p>
+                    </div>
+                    
+                    <div class="col-mb-6">
+                        <p>
+                            <strong>Gjennomsnittlig salgstid:</strong>
+                            @(stat.AverageDaysToSell?.ToString("N1") ?? "-") dager
+                        </p>
+
+                        <p>
+                            <strong>Gjennomsnittlig rabatt:</strong>
+                            @(stat.AverageDiscountPercent?.ToString("N1") ?? "-") %
+                        </p>
+
+                        <p>
+                            <strong>Salgsrate:</strong>
+                            @((stat.SalesRate.HasValue ? (stat.SalesRate.Value * 100).ToString("N1") : "-")) %
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+<hr />
+<h3>Prisvurdering</h3>
+<div class="card-body">
+    <div class="row">
+        <div class="col-md-4">
+            <label>Kategori</label>
+
+            <InputSelect class="form-control" @bind-Value="_categoryId">
+                <option value="0">Velg kategori</option>
+                @foreach (var category in _categories)
+                {
+                    <option value="@category.Id">@category.Name</option>
+                }
+            </InputSelect>
+        </div>
+        
+        <div class="col-md-4">
+            <label>Tilstand</label>
+            <InputSelect class="form-control"
+                         @bind-Value="_condition">
+                <option value="New">New</option>
+                <option value="LikeNew">LikeNew</option>
+                <option value="Good">Good</option>
+                <option value="Used">Used</option>
+                <option value="Defect">Defect</option>
+            </InputSelect>
+        </div>
+        
+        <div class="col-md-4">
+            <button class="btn btn-primary mt-4" @onclick="LoadPriceSuggestion">Hent prisvurdering</button>
+        </div>
+    </div>
+    
+    @if (_priceSuggestion is not null)
+    {
+        <hr />
+        <p>
+            <strong>Anbefalt pris:</strong>
+            @_priceSuggestion.SuggestedPrice kr
+        </p>
+        
+        <p>
+            <strong>Basert på antall salg:</strong>
+            @_priceSuggestion.NumberOfSales
+        </p>
+        
+        <p>
+            @_priceSuggestion.Message
+        </p>
+    }
+</div>
+
+<hr />
+<h3>Prishistorikk</h3>
+
+
+
+@code {
+    private List<CategoryStatsDto> _stats = [];
+    private bool _loading = true;
+    private int _categoryId;
+    private string _condition = "Good";
+    private PriceSuggestionDto? _priceSuggestion;
+    private List<CategoryDto> _categories = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _stats = await AnalyticsService.GetOverviewAsync();
+            _categories = await CategoryService.GetAllAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadPriceSuggestion()
+    {
+        _priceSuggestion =
+            await AnalyticsService.GetPriceSuggestionAsync(
+                _categoryId,
+                _condition);
+    }
+}

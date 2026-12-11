@@ -1,0 +1,88 @@
+﻿@page "/favorites"
+@rendermode InteractiveServer
+
+@using Bruktborsen.Client.Models
+@using Bruktborsen.Client.Services
+
+@inject FavoriteService FavoriteService
+
+<PageTitle>Mine favoritter</PageTitle>
+
+<h3>Mine favoritter</h3>
+
+@if (_isLoading)
+{
+    <p>Laster facoritter ...</p>
+}
+else if (_favorites.Count == 0)
+{
+    <div class="alert alert-info">Du har ingen favoritter ennå.</div>
+}
+else
+{
+    <div class="row">
+        @foreach (var favorite in _favorites)
+        {
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    
+                    @if (!string.IsNullOrWhiteSpace(favorite.ImageUrl))
+                    {
+                        <img src="@favorite.ImageUrl" class="card-img-top" alt="@favorite.Title" />
+                    }
+                    
+                    <div class="card-body">
+                        <h5 class="card-title">@favorite.Title</h5>
+                        
+                        <p class="card-text" >Pris: @favorite.Price kr</p>
+                        <p class="card-text">Tilstand: @favorite.Condition</p>
+                        <p class="card-text">Status: @favorite.Status</p>
+                        
+                    </div>
+                    
+                    <div class="card-footer">
+                        <button class="btn btn-danger" @onclick="() => RemoveFavorite(favorite.ListingId)">Fjern favoritt</button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private readonly List<FavoriteDto> _favorites = [];
+    private bool _isLoading = true;
+    private bool _loaded;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _loaded)
+        {
+            return;
+        }
+
+        _loaded = true;
+        
+        await LoadFavorites();
+        
+        StateHasChanged();
+    }
+
+    private async Task LoadFavorites()
+    {
+        _isLoading = true;
+        _favorites.Clear();
+        _favorites.AddRange(await FavoriteService.GetFavoritesAsync());
+        _isLoading = false;
+    }
+
+    private async Task RemoveFavorite(int listingId)
+    {
+        var success = await FavoriteService.RemoveFavoriteAsync(listingId);
+
+        if (success)
+        {
+            await LoadFavorites();
+        }
+    }
+}
